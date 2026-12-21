@@ -157,9 +157,21 @@ export interface DevicProviderConfig {
    * an older one the widgets notice and keep polling. Overridable per
    * component via its own `streaming`.
    *
+   * In React Native the global `fetch` cannot stream, and the widgets keep
+   * polling as if the API were an older one; pass `fetch` from `expo/fetch`
+   * to stream there.
+   *
    * @default false
    */
   streaming?: boolean;
+
+  /**
+   * The `fetch` every request under this provider goes through. Defaults to
+   * the global one. In React Native, pass `fetch` from `expo/fetch` so that
+   * `streaming` can actually stream (the global one has no readable body).
+   * Pass a stable reference: a new function rebuilds the API client.
+   */
+  fetch?: typeof fetch;
 
   /**
    * Translations for the texts the library renders itself — the drawer
@@ -247,6 +259,9 @@ export interface DevicContextValue {
    * reason as the session source itself.
    */
   onSessionExpired?: DevicProviderConfig['onSessionExpired'];
+
+  /** The configured `fetch`, if any, for components that build their own client. */
+  fetch?: DevicProviderConfig['fetch'];
 
   /**
    * Base URL for the API

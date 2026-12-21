@@ -1,37 +1,9 @@
 import { blobatarUri } from 'blobatar/uri';
 import type { BlobatarOptions } from 'blobatar';
 
-/**
- * The generated avatar an agent or an assistant falls back to when it has no
- * uploaded image.
- *
- * Derived from the entity's id, and the platform derives it the same way from
- * the same value — so an assistant embedded here wears the face its owner sees
- * in the console. `AvatarStyle` is only what has been pinned on top of that:
- * an absent field keeps following the id.
- */
-export type AvatarShape =
-  | 'round'
-  | 'organic'
-  | 'boxy'
-  | 'nub'
-  | 'cloud'
-  | 'sun';
+import type { AvatarShape, AvatarTone, AvatarStyle } from './avatarStyle';
 
-export type AvatarTone =
-  | 'pastel'
-  | 'neutral'
-  | 'mid'
-  | 'deep'
-  | 'bright'
-  | 'ink';
-
-export interface AvatarStyle {
-  shape?: AvatarShape;
-  /** Hue in degrees, 0-359. */
-  hue?: number;
-  tone?: AvatarTone;
-}
+export type { AvatarShape, AvatarTone, AvatarStyle } from './avatarStyle';
 
 /**
  * Where each name sits in the renderer's 0-1 trait space — the middle of each

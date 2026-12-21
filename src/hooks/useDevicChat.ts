@@ -9,10 +9,12 @@ import { useAssistantInfo } from '../api/assistantInfo';
 import { useTranslations } from '../i18n';
 import { useDevicLiveVoice, type UseDevicLiveVoiceResult } from './useDevicLiveVoice';
 import { pendingAsyncSubagentIds } from '../utils/asyncSubagents';
+import { describeUpload } from '../utils/uploadFile';
 import type {
   ChatMessage,
   ChatFile,
   CompactionActivity,
+  DevicUploadFile,
   CompactionCheckpoint,
   ModelInterfaceTool,
   McpElicitationDecision,
@@ -160,9 +162,18 @@ export interface UseDevicChatOptions {
   /**
    * Follow the conversation over a server-sent event stream instead of
    * polling it. Overrides the DevicProvider's `streaming`.
+   *
+   * Where `fetch` cannot stream (React Native's own) this quietly stays on
+   * polling; pass a `fetch` that can (`expo/fetch`) to stream there.
    * @default false
    */
   streaming?: boolean;
+
+  /**
+   * The `fetch` this hook's requests go through. Overrides the
+   * DevicProvider's `fetch`; defaults to the global one.
+   */
+  fetch?: typeof fetch;
 
   /**
    * Callback when a message is sent
@@ -191,10 +202,13 @@ export interface UseDevicChatOptions {
 
   /**
    * Custom file upload handler. When provided, replaces the default
-   * upload to Devic API. Receives the raw File objects and must return
-   * an array of ChatFile with downloadUrl set.
+   * upload to Devic API. Receives the files exactly as they were passed to
+   * `sendMessage` (browser `File`s, or React Native `{ uri, name, type }`
+   * descriptors) and must return an array of ChatFile with downloadUrl set.
    */
-  onFileUpload?: (files: File[]) => Promise<ChatFile[]>;
+  // Method syntax on purpose: it keeps a handler typed `(files: File[])`,
+  // written before files could be anything else, assignable.
+  onFileUpload?(files: DevicUploadFile[]): Promise<ChatFile[]>;
 
   /**
    * Whether this assistant takes messages while the conversation is busy.
@@ -353,7 +367,11 @@ export interface UseDevicChatResult {
   sendMessage: (
     message: string,
     options?: {
-      files?: File[];
+      /**
+       * Attachments: browser `File`s, or in React Native `{ uri, name, type }`
+       * descriptors. Uploaded as they are, never read into memory.
+       */
+      files?: DevicUploadFile[];
       metadata?: Record<string, any>;
       /** Id of a speech-to-text transcript that seeded this message. */
       transcriptId?: string;
@@ -478,6 +496,7 @@ export function useDevicChat(options: UseDevicChatOptions): UseDevicChatResult {
     modelInterfaceTools = [],
     pollingInterval: propsPollingInterval,
     streaming: propsStreaming,
+    fetch: propsFetch,
     onMessageSent,
     onMessageReceived,
     onToolCall,
@@ -500,6 +519,7 @@ export function useDevicChat(options: UseDevicChatOptions): UseDevicChatResult {
   const apiKey = propsApiKey || context?.apiKey;
   const getTenantSession = context?.getTenantSession;
   const onSessionExpired = context?.onSessionExpired;
+  const fetchImpl = propsFetch ?? context?.fetch;
   const baseUrl = propsBaseUrl || context?.baseUrl || 'https://api.devic.ai';
   const resolvedTenantId = tenantId || context?.tenantId;
   const resolvedTenantMetadata = { ...context?.tenantMetadata, ...tenantMetadata };
@@ -637,8 +657,8 @@ export function useDevicChat(options: UseDevicChatOptions): UseDevicChatResult {
 
   // Create API client
   const client = useMemo(() => apiKey || getTenantSession
-    ? new DevicApiClient({ apiKey, baseUrl, getTenantSession, onSessionExpired }) : null,
-    [apiKey, baseUrl, getTenantSession, onSessionExpired]);
+    ? new DevicApiClient({ apiKey, baseUrl, getTenantSession, onSessionExpired, fetch: fetchImpl }) : null,
+    [apiKey, baseUrl, getTenantSession, onSessionExpired, fetchImpl]);
   const clientRef = useRef<DevicApiClient | null>(client);
   // A voice controller keeps its original client for teardown. Mutating its
   // credentials on account switch would close the old session as the new user.
@@ -1273,7 +1293,7 @@ export function useDevicChat(options: UseDevicChatOptions): UseDevicChatResult {
     async (
       message: string,
       sendOptions?: {
-        files?: File[];
+        files?: DevicUploadFile[];
         metadata?: Record<string, any>;
         transcriptId?: string;
         tags?: string[];
@@ -1309,11 +1329,10 @@ export function useDevicChat(options: UseDevicChatOptions): UseDevicChatResult {
         role: 'user',
         content: {
           message,
-          files: sendOptions?.files?.map((f) => ({
-            name: f.name,
-            url: '',
-            type: f.type.split('/')[0] || 'other',
-          })),
+          files: sendOptions?.files?.map((f) => {
+            const { name, type } = describeUpload(f);
+            return { name, url: '', type: type.split('/')[0] || 'other' };
+          }),
         },
         timestamp: Date.now(),
         ...(sendOptions?.transcriptId && {

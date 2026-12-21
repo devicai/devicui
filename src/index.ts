@@ -34,7 +34,7 @@ export type {
 
 // Components
 export type { MessageLimitNoticeProps, MessageLimitRenderer } from './components/ChatDrawer';
-export { ChatDrawer, ChatMessages, ChatInput, ToolTimeline, ConversationSelector, HandoffSubagentWidget, SubagentResultCard, SubagentActivityTray, collectSubagentActivities, ReferenceChip, UsageBar, LimitBanner, QueueNotice, AssistantPauseWidget, ToolApprovalCard, McpElicitationCard, RecalledMemoriesWidget, CompactionWidget, GuardrailNotice, MessageLimitNotice, PinnedMessagesBar, buildPinnedMessageViews } from './components/ChatDrawer';
+export { ChatDrawer, ChatMessages, ChatInput, ToolTimeline, ConversationSelector, HandoffSubagentWidget, SubagentResultCard, SubagentActivityTray, collectSubagentActivities, withLiveLifecycle, ReferenceChip, UsageBar, LimitBanner, QueueNotice, AssistantPauseWidget, ToolApprovalCard, McpElicitationCard, RecalledMemoriesWidget, CompactionWidget, GuardrailNotice, MessageLimitNotice, PinnedMessagesBar, buildPinnedMessageViews } from './components/ChatDrawer';
 export type {
   ChatDrawerProps,
   ChatDrawerOptions,
@@ -218,6 +218,8 @@ export {
 export type {
   ChatMessage,
   ChatFile,
+  DevicUploadFile,
+  NativeFileDescriptor,
   MessageContent,
   ToolCall,
   ToolCallResponse,
@@ -292,6 +294,8 @@ export type { MessageActionsProps, FeedbackModalProps, FeedbackState, FeedbackTh
 
 // Utilities
 export { generateId, deepMerge, debounce, throttle, formatFileSize, storage, segmentToolCalls } from './utils';
+export { isNativeFile } from './utils/uploadFile';
+export type { AvatarStyle, AvatarShape, AvatarTone } from './utils/avatarStyle';
 export type { ToolGroupSegment } from './utils';
 export { LiveVoicePrompter } from './components/ChatDrawer/LiveVoicePrompter';
 export type { LiveVoicePrompterProps } from './components/ChatDrawer/LiveVoicePrompter';

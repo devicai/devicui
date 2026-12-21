@@ -27,10 +27,22 @@ export async function consumeChatStream<T extends object>(
   onActivity?: () => void,
   onStall?: () => void,
 ): Promise<void> {
-  if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream') || !response.body) {
+  // React Native's global `fetch` resolves with no readable `body` (and older
+  // Hermes builds lack `TextDecoder`): that is "no streaming here", not a
+  // failure, and the caller keeps polling. `expo/fetch` streams.
+  const body = response.body as ReadableStream<Uint8Array> | null | undefined;
+  if (
+    !response.ok ||
+    !response.headers?.get?.('content-type')?.includes('text/event-stream') ||
+    !body ||
+    typeof body.getReader !== 'function' ||
+    typeof TextDecoder === 'undefined'
+  ) {
+    // Not read, so the connection is released.
+    try { body?.cancel?.()?.catch?.(() => {}); } catch { /* nothing to release */ }
     throw new Error('Chat streaming unavailable');
   }
-  const reader = response.body.getReader();
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let last: (T & { streamingMessage?: any }) | undefined;

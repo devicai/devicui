@@ -6,7 +6,7 @@ export { ConversationSelector } from './ConversationSelector';
 export { HandoffSubagentWidget } from './HandoffSubagentWidget';
 export { SubagentResultCard } from './SubagentResultCard';
 export type { SubagentResultCardProps } from './SubagentResultCard';
-export { SubagentActivityTray, collectSubagentActivities } from './SubagentActivityTray';
+export { SubagentActivityTray, collectSubagentActivities, withLiveLifecycle } from './SubagentActivityTray';
 export type {
   SubagentActivity,
   SubagentActivityStatus,

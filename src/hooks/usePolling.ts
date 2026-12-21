@@ -355,6 +355,13 @@ export function usePolling<T extends object = RealtimeChatHistory>(
           controller.signal.removeEventListener('abort', abortAttempt);
         }
         leave();
+        if (failed && !controller.signal.aborted && isPollingRef.current) {
+          // No stream here (an older API, or React Native's own `fetch`, which
+          // has no readable body): read the state now rather than at the next
+          // tick, and let the timer carry on from there.
+          logRef.current.log('[usePolling] Streaming unavailable, polling instead');
+          void fetchData(undefined, true);
+        }
         if (failed || controller.signal.aborted) break;
         // The server closes a stream after its lifetime; reopen right away.
         await new Promise(resolve => setTimeout(resolve, STREAM_RECONNECT_DELAY_MS));

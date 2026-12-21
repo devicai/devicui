@@ -39,6 +39,7 @@ export function DevicProvider({
   tags,
   pollingInterval,
   streaming,
+  fetch: fetchImpl,
   translations,
   debug,
   children,
@@ -103,8 +104,9 @@ export function DevicProvider({
         baseUrl,
         getTenantSession: tenantSession,
         onSessionExpired: sessionExpired,
+        fetch: fetchImpl,
       }),
-    [apiKey, baseUrl, tenantSession, sessionExpired]
+    [apiKey, baseUrl, tenantSession, sessionExpired, fetchImpl]
   );
 
   const contextValue = useMemo<DevicContextValue>(
@@ -113,6 +115,7 @@ export function DevicProvider({
       apiKey,
       getTenantSession: tenantSession,
       onSessionExpired: sessionExpired,
+      fetch: fetchImpl,
       baseUrl,
       tenantId,
       tenantMetadata,
@@ -136,6 +139,7 @@ export function DevicProvider({
       apiKey,
       tenantSession,
       sessionExpired,
+      fetchImpl,
       usesSessions,
       baseUrl,
       tenantId,

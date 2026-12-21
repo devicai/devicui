@@ -1,4 +1,5 @@
 import { consumeChatStream } from '../utils/consumeChatStream';
+import { appendUpload, isNativeFile } from '../utils/uploadFile';
 import type { CreateLiveSessionRequest, LiveVoiceSession, LiveVoiceSessionStatus, LiveVoiceRecording, LiveVoiceUsage } from './liveVoice.types';
 import type {
   ProcessMessageDto,
@@ -32,6 +33,8 @@ import type {
   PinnedMessagesResponse,
   ResumePausedChatResponse,
   StopScope,
+  DevicUploadFile,
+  NativeFileDescriptor,
 } from "./types";
 
 /**
@@ -83,6 +86,16 @@ export interface DevicApiClientConfig {
    * or say something — but say it.
    */
   onSessionExpired?: () => void;
+  /**
+   * The `fetch` every request goes through. Defaults to the global one, read
+   * at call time.
+   *
+   * In React Native the global `fetch` has no readable `body`, so with
+   * `streaming` on the conversation is still followed by polling. Pass
+   * `fetch` from `expo/fetch`, which does stream, to follow it over
+   * server-sent events instead.
+   */
+  fetch?: typeof fetch;
 }
 
 /** Renew this long before expiry, so a request never leaves with a dead token. */
@@ -120,6 +133,15 @@ export class DevicApiClient {
 
   constructor(config: DevicApiClientConfig) {
     this.config = config;
+  }
+
+  /**
+   * Called unbound on purpose: a browser's `window.fetch` throws "Illegal
+   * invocation" when called as a method of anything but `window`.
+   */
+  private fetch(input: string, init?: RequestInit): Promise<Response> {
+    const impl = this.config.fetch ?? globalThis.fetch;
+    return impl(input, init);
   }
 
   /**
@@ -231,7 +253,7 @@ export class DevicApiClient {
       ...options.headers,
     };
 
-    const response = await fetch(url, {
+    const response = await this.fetch(url, {
       ...options,
       headers,
     });
@@ -392,7 +414,7 @@ export class DevicApiClient {
     // subagents may still enqueue their synthetic results.
     const url = `${this.config.baseUrl}/api/v1/assistants/${encodeURIComponent(assistantId)}/chats/${encodeURIComponent(chatUid)}/stream?partial=1&follow=1`;
     let credential = await this.authorization();
-    const open = () => fetch(url, { signal, headers: { Authorization: `Bearer ${credential}`, Accept: 'text/event-stream', 'devic-api-source': 'ui' } });
+    const open = () => this.fetch(url, { signal, headers: { Authorization: `Bearer ${credential}`, Accept: 'text/event-stream', 'devic-api-source': 'ui' } });
     let response = await open();
     if (response.status === 401 && this.config.getTenantSession && await this.recoverSession(credential)) {
       credential = await this.authorization(); response = await open();
@@ -615,7 +637,7 @@ export class DevicApiClient {
   ): Promise<void> {
     const url = `${this.config.baseUrl}/api/v1/agents/threads/${encodeURIComponent(threadId)}/stream`;
     let credential = await this.authorization();
-    const open = () => fetch(url, {
+    const open = () => this.fetch(url, {
       signal,
       headers: {
         Authorization: `Bearer ${credential}`,
@@ -749,19 +771,22 @@ export class DevicApiClient {
   }
 
   /**
-   * Upload a file and get a download URL
+   * Upload a file and get a download URL.
+   *
+   * Takes a browser `File`/`Blob`, or in React Native a `{ uri, name, type }`
+   * descriptor; either is sent as multipart without being read into memory.
    */
   async uploadFile(
-    file: File,
+    file: DevicUploadFile,
     isRetry = false,
   ): Promise<{ name: string; downloadUrl: string; fileType: string }> {
     const url = `${this.config.baseUrl}/api/v1/files/upload`;
 
     const formData = new FormData();
-    formData.append("file", file);
+    appendUpload(formData, "file", file);
 
     const credential = await this.authorization();
-    const response = await fetch(url, {
+    const response = await this.fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${credential}`,
@@ -802,13 +827,14 @@ export class DevicApiClient {
 
   /**
    * Transcribe audio to text using the /whisper endpoint.
-   * Accepts either an audio binary (Blob/File, sent as multipart/form-data) or
-   * a download URL string (sent as `audioUrl`). The backend stores the binary
+   * Accepts either an audio binary (Blob/File, or in React Native a
+   * `{ uri, name, type }` descriptor, sent as multipart/form-data) or a
+   * download URL string (sent as `audioUrl`). The backend stores the binary
    * and runs speech-to-text with Devic's own OpenAI key. Returns the text and a
    * `transcriptId` to attach to the resulting message.
    */
   async transcribeAudio(
-    audio: Blob | string,
+    audio: Blob | NativeFileDescriptor | string,
     options?: {
       language?: string;
       messageUid?: string;
@@ -824,7 +850,12 @@ export class DevicApiClient {
     if (typeof audio === "string") {
       formData.append("audioUrl", audio);
     } else {
-      formData.append("audio", audio, options?.fileName || "recording.webm");
+      appendUpload(
+        formData,
+        "audio",
+        audio,
+        options?.fileName || (isNativeFile(audio) ? undefined : "recording.webm"),
+      );
     }
     if (options?.language) formData.append("language", options.language);
     if (options?.messageUid) formData.append("messageUid", options.messageUid);
@@ -832,7 +863,7 @@ export class DevicApiClient {
     if (options?.tenantId) formData.append("tenantId", options.tenantId);
 
     const credential = await this.authorization();
-    const response = await fetch(url, {
+    const response = await this.fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${credential}`,

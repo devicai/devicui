@@ -1,6 +1,25 @@
-import type { AvatarStyle } from '../utils/avatar';
+import type { AvatarStyle } from '../utils/avatarStyle';
 
 import type React from 'react';
+
+/**
+ * A file as React Native's `FormData` takes it: a local `uri` (`file://…`,
+ * `content://…`, `ph://…`) with the name and MIME type to send it under.
+ * React Native has no `File`, and reading the file into memory first is
+ * exactly what this shape avoids.
+ */
+export interface NativeFileDescriptor {
+  uri: string;
+  name: string;
+  type: string;
+}
+
+/**
+ * What `uploadFile`, `sendMessage({ files })` and `transcribeAudio` accept:
+ * a browser `File` (or any `Blob`), or a {@link NativeFileDescriptor} in
+ * React Native. Sent as multipart as it is, never read into memory.
+ */
+export type DevicUploadFile = Blob | NativeFileDescriptor;
 
 /**
  * File attachment for messages
