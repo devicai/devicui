@@ -1642,6 +1642,59 @@ the pause state directly from `useDevicChat`.
 Conversation-level cancel closes the pause and prevents either the scheduled or
 manual continuation from reviving it.
 
+## React Native (`@devicai/ui/core`)
+
+`@devicai/ui/core` is the chat's logic without any of its views: the provider,
+`useDevicChat`, the API client and the types. Nothing it reaches imports
+`react-dom`, CSS, `markdown-to-jsx` or `blobatar`, and nothing touches
+`window`, `document` or `localStorage` while loading, so Metro bundles it for
+iOS and Android with no aliases. `react-dom` and `markdown-to-jsx` are optional
+peers: an app that only imports `core` does not need `react-dom`.
+
+```tsx
+import { fetch as expoFetch } from 'expo/fetch';
+import { DevicProvider, useDevicChat } from '@devicai/ui/core';
+
+export function App() {
+  return (
+    <DevicProvider
+      getTenantSession={getSessionFromYourBackend}
+      fetch={expoFetch}   // optional: lets `streaming` actually stream
+      streaming
+    >
+      <Chat />
+    </DevicProvider>
+  );
+}
+
+function Chat() {
+  const chat = useDevicChat({ assistantId: 'my-assistant' });
+  // chat.messages, chat.pendingToolApprovals / chat.resolveToolApprovals,
+  // chat.limitExceeded, chat.handedOff… drawn with your own components.
+  const attach = (asset: { uri: string; fileName: string; mimeType: string }) =>
+    chat.sendMessage('Here it is', {
+      files: [{ uri: asset.uri, name: asset.fileName, type: asset.mimeType }],
+    });
+  return null;
+}
+```
+
+- **Attachments.** `sendMessage({ files })`, `client.uploadFile` and
+  `client.transcribeAudio` take a browser `File`/`Blob` or React Native's
+  `{ uri, name, type }`, and send it as multipart untouched: no `FileReader`,
+  no `arrayBuffer()`.
+- **Streaming.** React Native's global `fetch` has no readable body. With
+  `streaming` on and that `fetch`, the hook notices, reads the state at once
+  and keeps polling every `pollingInterval`, exactly as against an API without
+  the stream route; no error reaches `onError`. Pass `fetch` from `expo/fetch`
+  (on the provider, or per hook) to follow the reply over server-sent events.
+- **Voice.** The live-voice controller is loaded only when `voice.start()` is
+  called on a hook created with `liveVoice: { enabled: true }`. Leave it off
+  and no audio API is ever touched.
+
+Everything exported from `@devicai/ui/core` is also exported from
+`@devicai/ui`, which is unchanged for the web.
+
 ## TypeScript
 
 All types are exported:
